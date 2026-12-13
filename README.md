@@ -8,7 +8,7 @@
 
 <p>
   <img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white">
-  <img alt="fnpack 1.2.3" src="https://img.shields.io/badge/fnpack-1.2.3-00A870">
+  <img alt="fnpack 1.3.4" src="https://img.shields.io/badge/fnpack-1.3.4-00A870">
   <img alt="macOS and Linux" src="https://img.shields.io/badge/host-macOS%20%7C%20Linux-555555?logo=apple&logoColor=white">
   <img alt="amd64 and arm64" src="https://img.shields.io/badge/target-amd64%20%7C%20arm64-6F42C1">
   <img alt="AI Agent native" src="https://img.shields.io/badge/AI-Agent--native-FF6B6B">
@@ -46,7 +46,7 @@
 flowchart LR
     A["fnOS 项目与架构产物"] --> B["doctor<br/>环境与结构诊断"]
     B --> C["isolated staging<br/>按架构合并 overlay"]
-    C --> D["fnpack 1.2.3<br/>构建 FPK"]
+    C --> D["fnpack 1.3.4<br/>构建 FPK"]
     D --> E["inspect<br/>归档、checksum、ELF、安全审计"]
     E --> F["FPK + SHA-256<br/>发布制品"]
     F --> G["deploy<br/>远端选包与上传校验"]
@@ -66,7 +66,7 @@ python3 --version
 python3 scripts/fpk.py toolchain --install --json
 ```
 
-`toolchain --install` 会下载与当前主机匹配的官方 fnpack 1.2.3，并核对项目内置 SHA-256 后才允许使用。
+`toolchain --install` 会下载与当前主机匹配的官方 fnpack 1.3.4，并核对项目内置 SHA-256 后才允许使用。**1.3.3（2026-11-19 起）新增打包签名**：`fnpack cert import` + `fnpack build` 需要飞牛开发者证书，`--nosign` 仅供本地调试；1.3.4 各平台资产的哈希记录在 `references/provenance.json` 的 `fnpack.release`，签名的完整实测见 [references/package-signing.md](references/package-signing.md)。
 
 ### 2. 初始化项目
 
@@ -191,7 +191,7 @@ python3 scripts/fnos.py uninstall \
 
 | 领域 | 能力 | 默认策略 |
 | --- | --- | --- |
-| 工具链 | 下载、识别并验证 fnpack | 固定 1.2.3 与 SHA-256 |
+| 工具链 | 下载、识别并验证 fnpack | 固定 1.3.4 与 SHA-256；签名需 1.3.3+，资产哈希见 `provenance.fnpack.release` |
 | 项目初始化 | native、Docker、无 UI 变体 | 调用官方 fnpack 模板 |
 | 构建 | amd64、arm64、all、双架构 | 隔离 staging，不修改源项目 |
 | Manifest | 必填项、版本、依赖、端口、布尔值、路径 | 语法与语义双重校验 |
@@ -209,7 +209,7 @@ python3 scripts/fnos.py uninstall \
 | macOS arm64 | ✅ 正式支持 | 使用已校验 `darwin-arm64` fnpack |
 | macOS amd64 | ✅ 正式支持 | 使用已校验 `darwin-amd64` fnpack |
 | Linux amd64 | ✅ 正式支持 | 推荐用于干净 CI 组包 |
-| Linux arm64 | ⚠️ 有条件支持 | 官方 fnpack 1.2.3 URL 当前缺失，需显式提供可信工具 |
+| Linux arm64 | ✅ 支持 | 官方资产名为 `linux-arm`（aarch64）；1.3.4 内置哈希与下载校验 |
 | Windows amd64 | ℹ️ 诊断支持 | 不维护第二套 PowerShell 构建实现 |
 
 支持的 FPK 形态包括 native、Docker、纯静态资源，以及 Go、Rust、Node.js、Python、Java 等项目准备好的目标架构产物。
@@ -575,7 +575,7 @@ flowchart LR
 复现本地测试：
 
 ```bash
-export FNPACK_BIN="$HOME/.cache/fn-fpk-builder-skill/fnpack/1.2.3/$(uname -s | tr '[:upper:]' '[:lower:]')-arm64/fnpack"
+export FNPACK_BIN="$HOME/.cache/fn-fpk-builder-skill/fnpack/1.3.4/$(uname -s | tr '[:upper:]' '[:lower:]')-arm64/fnpack"
 python3 -m unittest discover -s tests -v
 ```
 
@@ -608,7 +608,7 @@ python3 -m unittest discover -s tests -v
 | 文档 | 内容 |
 | --- | --- |
 | [官方契约](references/official-contract.md) | manifest、目录、生命周期、UI、wizard、权限与资源 |
-| [入口、统一网关与 CGI](references/entry-and-gateway.md) | 四种入口选型、socket 解析与权限、前缀不改写、身份头、多入口、验收命令与坑表 |
+| [入口与统一网关](references/entry-and-gateway.md) | 端口/网关/文件关联选型（CGI 已于 2026-12-02 移除）、socket 解析与权限、前缀不改写、身份头、多入口、验收命令与坑表 |
 | [构建与架构](references/build-and-architecture.md) | fnpack、staging、overlay、ELF 与语言接入 |
 | [CI 发布](references/ci-release.md) | 干净环境、多架构产物和 GitHub Actions |
 | [公开发布净化](references/public-release-hygiene.md) | GitHub/FnDepot 发布前排除测试报告、设备信息、日志和凭据 |

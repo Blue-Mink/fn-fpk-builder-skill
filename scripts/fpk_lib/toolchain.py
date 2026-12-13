@@ -19,28 +19,29 @@ from pathlib import Path
 from .report import OperationError, Report, UsageError
 
 
-FNPACK_VERSION = "1.2.3"
+FNPACK_VERSION = "1.3.4"
 BASE_URL = "https://static2.fnnas.com/fnpack"
 DOWNLOADS = {
     "windows-amd64": {
-        "filename": "fnpack-1.2.3-windows-amd64",
-        "sha256": "d7af4bd716b009c58f5bcd931615f39db121e7d4b75dc759e575c4fb2879b6ee",
+        "filename": "fnpack-1.3.4-windows-amd64",
+        "sha256": "26c2b71a39c6dd27f466caac9798976d9e20e415e379087f7dbda6f28dd60dea",
     },
     "linux-amd64": {
-        "filename": "fnpack-1.2.3-linux-amd64",
-        "sha256": "54b97fa7b70968c4d05c79840f5daeff508957d0bb2062fdb0376d00d9615c93",
+        "filename": "fnpack-1.3.4-linux-amd64",
+        "sha256": "f1c8579c161b4dea79cbe193343a32a52b238a77312c73ade7672880408a0269",
     },
     "linux-arm64": {
-        "filename": "fnpack-1.2.3-linux-arm64",
-        "sha256": None,
+        # Official asset name for aarch64 is `linux-arm` (no `linux-arm64` artifact).
+        "filename": "fnpack-1.3.4-linux-arm",
+        "sha256": "443a8020576e415f753f1e9ef672ab168b00c9de8530f50d25fd8707797190ce",
     },
     "darwin-amd64": {
-        "filename": "fnpack-1.2.3-darwin-amd64",
-        "sha256": "30a9f50a35e8d8d425b687881761478c3c778e9c0da3a1b59f298b666dd7a268",
+        "filename": "fnpack-1.3.4-darwin-amd64",
+        "sha256": "4140a2d9705c136dd3bdb5a1a14c073cb2d7ffce51592db5518e973ceb25c7e0",
     },
     "darwin-arm64": {
-        "filename": "fnpack-1.2.3-darwin-arm64",
-        "sha256": "d40cb00896cb2a5d211357d255750ed0cbe7f2d141df671c2b717afb4e74bf77",
+        "filename": "fnpack-1.3.4-darwin-arm64",
+        "sha256": "7ebe7f98fd4ace4be29991a4c5c7637de265740d6f19db2177d351e5ed307e6f",
     },
 }
 VERSION_RE = re.compile(r"\b(\d+\.\d+\.\d+)\b")
@@ -118,7 +119,7 @@ def inspect_fnpack(path: str | Path) -> FnpackInfo:
     verified = bool(expected and digest == expected)
     return FnpackInfo(
         path=binary,
-        # fnpack 1.2.3 exposes no version command. Its pinned official digest is
+        # fnpack 1.3.x exposes no version command. Its pinned official digest is
         # therefore the authoritative version identity.
         version=FNPACK_VERSION if verified else _run_version(binary),
         sha256=digest,

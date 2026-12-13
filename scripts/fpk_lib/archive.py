@@ -615,13 +615,18 @@ def _validate_entry_routes(
                 )
             elif not name.endswith(".sock"):
                 report.warn(f"{origin}: entry {entry_id!r} gatewaySocket {name!r} does not end with .sock")
-        if isinstance(url, str) and "/cgi/ThirdParty/" in url and appname:
+        if isinstance(url, str) and "/cgi/ThirdParty/" in url:
             match = re.search(r"/cgi/ThirdParty/([^/]+)/", url)
-            if match and match.group(1) != appname:
+            if match and appname and match.group(1) != appname:
                 report.warn(
                     f"{origin}: entry {entry_id!r} CGI path targets {match.group(1)!r} "
                     f"but manifest appname is {appname!r}"
                 )
+            report.warn(
+                f"{origin}: entry {entry_id!r} uses the removed index.cgi entry scheme "
+                "(dropped by the official docs on 2026-12-02); use gatewaySocket/gatewayPrefix "
+                "or a direct port instead"
+            )
         file_types = entry.get("fileTypes")
         if file_types is not None and not isinstance(file_types, list):
             report.error(f"{origin}: entry {entry_id!r} fileTypes must be a list")

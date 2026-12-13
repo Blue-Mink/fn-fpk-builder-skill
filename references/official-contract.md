@@ -32,8 +32,8 @@
 - `docs/core-concepts/privilege.md`
 - `docs/core-concepts/resource.md`
 - `docs/core-concepts/app-entry.md`
-- `docs/core-concepts/index-cgi.md`
 - `docs/core-concepts/gateway-registration.md`
+- `docs/faq.md` / `docs/ai-guide`
 - `docs/core-concepts/wizard.md`
 - `docs/core-concepts/dependency.md`
 - `docs/core-concepts/runtime.md`
@@ -57,7 +57,7 @@ ICON.PNG
 ICON_256.PNG
 ```
 
-声明 `desktop_uidir` 时，`app/{desktop_uidir}/` 必须存在。UI 目录通常是 `app/ui/`，其中可包含 `config`、`index.cgi` 和 `images/`。
+声明 `desktop_uidir` 时，`app/{desktop_uidir}/` 必须存在。UI 目录通常是 `app/ui/`，包含 `config` 与 `images/`；旧包可能还有 `index.cgi`，该方案已于 2026-12-02 移除。
 
 安装后使用 `/var/apps/{appname}` 作为稳定入口：
 
@@ -67,6 +67,7 @@ ICON_256.PNG
 /var/apps/{appname}/var     -> 持久运行数据
 /var/apps/{appname}/tmp     -> 临时数据
 /var/apps/{appname}/home    -> 应用用户数据
+/var/apps/{appname}/meta    -> 元数据目录（TRIM_PKGMETA；设备观测，cmd/ 与 wizard/ 也在 /var/apps/{appname} 这一层）
 /var/apps/{appname}/...     -> 系统为已声明共享目录建立访问链接
 ```
 
@@ -79,7 +80,7 @@ ICON_256.PNG
 - `appname`：稳定且唯一的应用 ID。当前实机 appcenter 约束长度为 3–32；官方文档未明确写出该限制，因此将它标记为设备观测约束并在目标设备复核。
 - `version`：应用版本。
 - `display_name`：用户可见名称。
-- `desc`：应用描述。
+- `desc`：应用描述，**官方允许包含 HTML**。
 - `source`：第三方应用使用 `thirdparty`。
 - `maintainer`、`maintainer_url`：维护者信息。
 - `distributor`、`distributor_url`：发布者与维护者不同时填写。
@@ -90,20 +91,22 @@ ICON_256.PNG
 - `platform=arm`：ARM 设备。
 - `platform=all`：仅用于不包含特定架构二进制的包。
 - `os_min_version`、`os_max_version`：只声明真实测试过的范围。
+- 使用**统一网关**的应用按官方样例声明 `os_min_version`（国内版 Native 样例写 `1.1.3100`，含义是「本应用使用统一网关，需要的最低系统版本」）；漏写会让旧系统装上但入口不可用，且容易误判成网关配置错。
 - 旧 `arch` 字段已经废弃，不应再生成。
 
 运行和入口字段：
 
 - `ctl_stop=true|false`：是否显示启动、停止及状态控制。
-- `service_port`：固定服务端口。
-- `checkport=true|false`：启动前是否检查端口。**入口/守护常驻型应用必须 `false`**：这类应用的端口按设计 7×24 在线，`true` 会让「停用后再启用」必然失败——`appcenter-cli start` 报 `error code 11000`，journal 里是 `APP_START_FAILED_PORT_USAGE PORT_USAGE:<port>`，随后被判 `APP_CRASH`（虚拟机应用样例实测，改 `false` 后停用/启用彻底可用）。
-- `version`：应用版本。**新版 fnpack 要求 `x.y.z` 三段式**，两段（如 `18.2`）会被拒；技能锁定的 1.2.3 接受两段。为兼容两套工具链，发布用三段式版本号。
+- `service_port`：服务端口。**fnOS 1.2.1200+ 支持多个端口与向导变量**（如 `${wizard_http_port},${wizard_https_port}`），使用这些能力须声明 `os_min_version=1.2.1200`。
+- `checkport=true|false`：启动前是否检查端口，**官方默认 `true`**。**入口/守护常驻型应用必须 `false`**：这类应用的端口按设计 7×24 在线，`true` 会让「停用后再启用」必然失败——`appcenter-cli start` 报 `error code 11000`，journal 里是 `APP_START_FAILED_PORT_USAGE PORT_USAGE:<port>`，随后被判 `APP_CRASH`（虚拟机应用样例实测，改 `false` 后停用/启用彻底可用）。
+- `version`：应用版本。官方示例允许 `1.0.0` 与 `2.1.3-beta`；**新版 fnpack 要求 `x.y.z` 三段式**，两段（如 `18.2`）会被拒（1.2.3 接受两段）。为兼容两套工具链，发布统一用三段式。
 - `desktop_uidir`：相对于 `app/` 的 UI 目录，默认 `ui`。
 - `desktop_applaunchname`：应用卡片应打开的入口 ID。
-- `disable_authorization_path`：是否隐藏授权目录设置。
+- `disable_authorization_path`：`false`（默认）允许在应用设置里配置授权目录；`true` 隐藏该入口。
 - `install_type=root`：安装到系统分区；空值由用户选择存储位置。
 - `install_dep_apps`：冒号分隔的直接依赖，可用 `name>version` 声明最低版本。
-- `changelog`：面向用户的更新说明。
+- `changelog`：面向用户的更新说明。（更新日志页曾写作 `change_log`，但 Manifest 正文与实机解析均为 `changelog`；两份文档拼写不一致，实现以 `changelog` 为准。）
+- `micro_app=true|false`：声明为微应用。**用 JS SDK（`@trimjs/web-app`）时必须 `true`**，否则页面不按微应用环境加载、SDK 初始化失败。
 
 解析 manifest 时不要把它直接 `source` 到 shell。值可能有引号、空格或多行内容；解析器应保存原值边界，并对重复字段、缺失字段和非法平台给出明确错误。还要校验系统版本格式与上下限顺序、`name>version` 依赖表达式、1–65535 端口、布尔字段、`install_type` 以及不能逃出 `app/` 的 `desktop_uidir`。
 
@@ -113,6 +116,7 @@ ICON_256.PNG
 
 - `install_init`、`install_callback`
 - `upgrade_init`、`upgrade_callback`（这些是官方包结构名称；本 Skill 的实机更新仍固定执行卸载后安装，不调用原位升级路径）
+- **升级期平台可能先停应用、`upgrade_callback` 后再拉起**（官方生命周期文档只写「升级前/升级后」，运行态时序为设备实测/推断）。若将来走原位升级，脚本要按「起点可能在跑也可能已停」写：开始时探测 `status`/pid，结束时用 `status` + 端口自证，不要假设旧进程还活着（陈旧 PID 可能被复用）。
 - `uninstall_init`、`uninstall_callback`
 - `config_init`、`config_callback`
 - `main`
@@ -152,19 +156,32 @@ ICON_256.PNG
 
 ## 环境变量、权限与资源
 
-常用路径变量：
+环境变量全表（官方文档穷举，2026-12-13）：
 
-- `TRIM_APPDEST`、`TRIM_PKGETC`、`TRIM_PKGVAR`
-- `TRIM_PKGTMP`、`TRIM_PKGHOME`、`TRIM_PKGMETA`
-- `TRIM_APPDEST_VOL`
+| 变量 | 含义 |
+| --- | --- |
+| `TRIM_APPNAME` / `TRIM_APPVER` / `TRIM_OLD_APPVER` | 应用名 / 当前版本 / 升级前版本 |
+| `TRIM_APP_STATUS` | 当前操作：`INSTALL`/`START`/`UPGRADE`/`UNINSTALL`/`STOP`/`CONFIG` |
+| `TRIM_APPDEST` | 安装目标目录 |
+| `TRIM_PKGETC` / `TRIM_PKGVAR` / `TRIM_PKGHOME` | 配置目录 / 运行数据目录 / 应用用户数据目录 |
+| `TRIM_PKGTMP` / `TRIM_PKGMETA` | 临时目录 / 元数据目录 |
+| `TRIM_APPDEST_VOL` | 安装所在存储空间路径 |
+| `TRIM_USERNAME` / `TRIM_GROUPNAME` | 专用应用用户 / 组名 |
+| `TRIM_UID` / `TRIM_GID` | 应用用户 UID / GID |
+| `TRIM_RUN_USERNAME` / `TRIM_RUN_GROUPNAME` | **当前执行脚本**的用户 / 组（特权脚本里可能与 `TRIM_USERNAME` 不同） |
+| `TRIM_RUN_UID` / `TRIM_RUN_GID` | 当前脚本 UID / GID |
+| `TRIM_SERVICE_PORT` | `manifest.service_port` |
+| `TRIM_DATA_SHARE_PATHS` | `data-share` 声明的共享路径（`:` 分隔） |
+| `TRIM_DATA_ACCESSIBLE_PATHS` | 用户已授权可访问路径（`:` 分隔） |
+| `TRIM_API_TOKEN` | 调开放 API 的 token（见下方 `api-scope`） |
+| `TRIM_TEMP_LOGFILE` | 面向用户的错误信息日志 |
+| `TRIM_TEMP_UPGRADE_FOLDER` / `TRIM_PKGINST_TEMP_DIR` / `TRIM_TEMP_TPKFILE` | 升级临时目录 / 安装解压目录 / 应用包解压目录 |
+| `TRIM_SYS_VERSION` (+`_MAJOR`/`_MINOR`/`_BUILD`) | 完整系统版本 / 主次构建号 |
+| `TRIM_SYS_ARCH` / `TRIM_KERNEL_VERSION` | CPU 架构 / 内核版本 |
+| `TRIM_SYS_MACHINE_ID` / `TRIM_SYS_LANGUAGE` | 设备唯一标识 / 系统语言 |
+| `TRIM_SYS_TIMEZONE` | 系统时区（如 `Asia/Shanghai`）；1.2.1200+，Compose 可用 `${TRIM_SYS_TIMEZONE}` |
 
-应用与系统上下文：
-
-- `TRIM_APPNAME`、`TRIM_APPVER`、`TRIM_OLD_APPVER`、`TRIM_APP_STATUS`
-- `TRIM_SYS_VERSION`、`TRIM_SYS_ARCH`、`TRIM_KERNEL_VERSION`
-- `TRIM_SERVICE_PORT`
-- `TRIM_DATA_SHARE_PATHS`、`TRIM_DATA_ACCESSIBLE_PATHS`
-- `TRIM_TEMP_LOGFILE`、`TRIM_TEMP_UPGRADE_FOLDER`、`TRIM_PKGINST_TEMP_DIR`
+写脚本时优先用这些变量定位目录，不要把 `/vol1/@appdata/...` 之类写死。
 
 权限默认使用专用包用户：
 
@@ -176,16 +193,18 @@ ICON_256.PNG
 }
 ```
 
+`username`/`groupname` **可省略**：缺省由平台按 `manifest.appname` 生成专用用户/组；只有要与既有数据属主对齐（改名、迁移）时才显式声明，否则改 `appname` 会导致数据属主对不上。
+
 仅在明确需要时加入 `join-groups`。`run-as=root` 应触发高风险提示；若特权仅用于初始化，应在启动长期服务前降权。
 
 `config/resource` 可声明：
 
-- `data-share`：由系统创建并通过 Windows ACL 授权的共享目录。
-- `usr-local-linker`：把稳定的 bin、lib、etc 接口链接到 `/usr/local`。
-- `docker-project`：指向 `app/` 下含 `docker-compose.yaml` 的项目目录。
+- `data-share.shares[]`：由系统创建并通过 **Windows ACL** 授权的共享目录，结构 `{name, permission?}`，`permission.rw[]` / `permission.ro[]` 指定读写与只读共享名。
+- `usr-local-linker`：把稳定的接口链接到 `/usr/local`，三段分别为 `{bin[], lib[], etc[]}`。
+- `docker-project.projects[]`：`{name, path}`，`path` 相对 `app/`，其中含 `docker-compose.yaml`；**这是官方推荐的 Docker 应用形态**。
 - `systemd-unit`：应用自带 systemd 单元时声明（`{}` 即可，Moo / Moo Mate 都是空对象）。
 - `port-config`：`{"protocol-file": "<app>.sc"}`，把端口与转发策略交给平台读；协议文件常用 `port_forward="no"` 表示不做端口转发。
-- `api-scope`：可调用的飞牛 Open API scope 列表（如 `trim.app.center`、`trim.file.sharedAccess`）。**声明了平台才在启动时注入 `TRIM_API_TOKEN`**（43 字符），应用拿它免登录调 `/app-center/v1/*`；不声明就没有 token，调官方 API 必然 401/空体。只按实际能力声明，不要多写。
+- `api-scope`：开放 API scope 列表，官方文档列出 **5 个常用值**：`trim.file.sharedAccess`、`trim.file.userAccess`、`trim.file.userAcl`、`trim.file.path`、`trim.system.getPlatformConfig`（详见 [open-api.md](open-api.md)）。声明后平台在启动时注入 `TRIM_API_TOKEN`；官方文档只定义该 token 用于 `POST /api/v1/trimapp`（Unix Socket `/var/run/trim_open_gateway_apiscope.socket`）。`/app-center/v1/*` 属面板登录态 / daemon socket 通道；平台实现另接受 `trim.app.center`（Moo 实测），但不在开放 API 文档契约内。只声明实际需要的 scope，多写会增加权限面。
 
 只声明应用实际需要的资源，资源名应跨版本稳定。
 
@@ -193,16 +212,17 @@ ICON_256.PNG
 
 端口入口用于独立服务；它不继承 NAS 登录态。入口的 `port` 应与 `manifest.service_port` 及服务监听保持一致。
 
-CGI 入口：
+入口形态（2026-12-02 后）：
 
-- 常用路径为 `/cgi/ThirdParty/{appname}/index.cgi/`。
-- 系统在调用 CGI 前检查 NAS 登录态。
-- `protocol` 和 `port` 对 CGI 路由无效。
-- 不支持 WebSocket，不适合长请求、高流量 API 或常驻服务。
+- **统一网关**：常驻服务首选，支持登录态透传与 WebSocket。
+- **独立端口**：`protocol` + `port` + `url`，不继承登录态，明文 HTTP 必须用 `type=url` 顶层打开。
+- **文件关联**：`type=url` + `fileTypes`。
+- **CGI**：`/cgi/ThirdParty/<app>/index.cgi` 已从官方文档移除，新包不要使用；仅旧包排查时参考 `entry-and-gateway.md` 的历史说明。
 
 统一网关：
 
 - `gatewayPrefix` 使用 `/app/{appname}` 或其稳定子路径。
+- **CGI 入口（`/cgi/ThirdParty/<app>/index.cgi`）已于 2026-12-02 从官方文档移除**；新包不要再用，仅有历史包需要排查。
 - `gatewaySocket` 只写 socket 文件名；服务在 `${TRIM_APPDEST}` 创建它。
 - 系统验证会话后转发到 Unix Socket；**网关不改写路径**，应用收到的是含 `/app/<appname>` 的完整路径。
 - 身份 Header 为 `X-Trim-Userid`、`X-Trim-Isadmin`、`X-Trim-Username`。
@@ -217,11 +237,30 @@ CGI 入口：
 
 条目字段：`title`、`desc`、`icon`（`images/ICON.PNG` 或 `images/icon_{0}.png`，后者要求 64/256 文件都在）、`type`（`iframe` | `url`）、`protocol` + `port` + `url`、`noDisplay`（`false` 才显示）、`allUsers`、`fileTypes`、`control.accessPerm`。
 
+#### 飞牛 App WebUI 容器（`feature.app`）
+
+`feature.app` 只在**飞牛 App 1.36.0+** 生效，桌面 Web 宿主与更早版本会忽略：
+
+```json
+{".url": {"demo.main": {
+  "type": "iframe", "protocol": "http", "port": "8080", "url": "/",
+  "feature": {"app": {"navigationStyle": "custom",
+    "navigationBarTextStyle": "white", "navigationBarBackgroundColor": "111111",
+    "statusBarStyle": "default", "backgroundColor": "111111",
+    "pageOrientation": "portrait", "desktopMode": "auto", "hideCopyLink": true}}
+}}}
+```
+
+可选值：`navigationStyle`=`default|custom`；`navigationBarTextStyle`=`auto|black|white`；
+`navigationBarBackgroundColor`/`backgroundColor`=`auto|RRGGBB`（**不带 `#`**）；
+`statusBarStyle`=`default|hidden`；`pageOrientation`=`auto|portrait|landscape`（平板固定自适应）；
+`desktopMode`=`auto|true|false`；`hideCopyLink`=`true|false`。缺省字段用平台默认。
+
 `type=url` + `port`（**字符串**）拼出 `http://${host}:{port}{path}` **顶层打开**（新窗口）；`type=iframe` 在飞牛窗口内嵌。选型要点（2026-09-13 门户类应用实测教训）：
 
 - 目标是**明文 http 服务端口**时**必须用 `type=url` 直连**——用户经 https 访问飞牛桌面时，iframe 内嵌 http 会被按混合内容拦截（症状：入口“局域网打不开”/空白）；顶层导航不受此限制。
-- `type=iframe` 适合同源 CGI 路径（`/cgi/ThirdParty/<app>/index.cgi/...`），窗口标题栏跟随页面 `document.title`（同源可读）；跨源 iframe 读不到 title，保持入口 `title`。
-- `url` 支持 query（如 `/cgi/.../index.cgi/?apps=1`），参数原样到达应用自带 web 服务，可用它做“同一服务、不同参数=不同入口”的定制页（例：`?apps=1` 全屏应用图标页）；多入口也**不必各开端口**，同端口不同路径即可（某虚拟机应用的双入口共用同一入口端口的 `/` 与 `/ha` 两条路径）。
+- `type=iframe` 适合同源路径（推荐统一网关 `/app/<app>/...`），窗口标题栏跟随页面 `document.title`（同源可读）；跨源 iframe 读不到 title，保持入口 `title`。
+- `url` 支持 query（如 `/app/<app>/?apps=1`），参数原样到达应用服务，可用它做“同一服务、不同参数=不同入口”的定制页（例：`?apps=1` 全屏应用图标页）；多入口也**不必各开端口**，同端口不同路径即可（某虚拟机应用的双入口共用同一入口端口的 `/` 与 `/ha` 两条路径）。
 
 安装后核对导入结果：
 
@@ -230,7 +269,7 @@ psql -h /var/run/postgresql -d appcenter -U postgres -tAc \
   "SELECT s.service_name, s.title, s.url FROM app_service s, app a WHERE a.id=s.app_id AND a.app_name='<appname>'"
 ```
 
-`fpk.py inspect` 还会静态核对入口与 manifest 是否一致：没有任何 `.url` 条目用到 `service_port`（点开按钮会指向没人监听的端口）、或 `checkport=true` 与常驻入口端口并存（启动前端口检查永远过不去，实测 `error 11000`）都会告警；网关/CGI 的字段也会查（`gatewayPrefix` 必须以 `/app/` 开头、`gatewaySocket` 只能写文件名、两者必须成对、CGI 路径里的 appname 必须与 manifest 一致、`fileTypes` 必须是数组），完整清单见 [entry-and-gateway.md](entry-and-gateway.md)。
+`fpk.py inspect` 还会静态核对入口与 manifest 是否一致：没有任何 `.url` 条目用到 `service_port`（点开按钮会指向没人监听的端口）、或 `checkport=true` 与常驻入口端口并存（启动前端口检查永远过不去，实测 `error 11000`）都会告警；网关字段也会查（`gatewayPrefix` 必须以 `/app/` 开头、`gatewaySocket` 只能写文件名、两者必须成对、`fileTypes` 必须是数组）；仍使用 `index.cgi` 的旧包会得到“方案已移除”的警告，完整清单见 [entry-and-gateway.md](entry-and-gateway.md)。
 
 停用不会回收这些行：入口是静态桌面条目，与应用进程无关，`appcenter-cli stop` 之后点开入口只会
 撞反代失败页。想在停用时隐藏入口，见 `appcenter-state-db-runbook.md` 的「应用停用后桌面入口还在」
@@ -246,6 +285,8 @@ psql -h /var/run/postgresql -d appcenter -U postgres -tAc \
 - `wizard/uninstall` 的 `wizard_delete_data`（`radio`，`false`=保留数据）决定用户能否选择删除数据；**没有这个字段，卸载脚本里的删除分支永远不会执行**——不要在文档里写「卸载一定清空/一定保留」。
 - `TRIM_OLD_APPVER` 只在 `upgrade` 生命周期里出现；`config_init` 必须回显**当前真实值**，不能只写死 `initValue`。
 - 带卸载向导的应用，CLI `appcenter-cli uninstall` 可能被拒（`code 10150` = 本地应用禁止卸载），改走 daemon socket `POST /rpc/v1/uninstall/task`，请求体 `{"wizard_delete_data": false}`（保留数据）再轮询状态。
+- 校验规则（官方列出的常见规则）：`required`、`min`/`max`（长度或数值范围）、`len`（固定长度）、`pattern`（正则），每条可带 `message`。
+- `options[]` 元素为 `{label, value}`；`tips` 类型只有 `helpText`、没有 `field`。
 - 密钥使用 `password` 类型，但脚本仍不得记录该值。
 - UI 校验不是安全边界，生命周期脚本必须再次校验。
 
@@ -253,11 +294,22 @@ psql -h /var/run/postgresql -d appcenter -U postgres -tAc \
 
 官方运行时示例包括 `python312`、`nodejs_v22`、`java-21-openjdk`。调用前将对应 `/var/apps/{runtime}/target/bin` 加入 `PATH`，并在干净设备验证依赖确实可安装。
 
+中间件同样通过 `install_dep_apps` 引入，官方给出三种的本机连接约定：
+
+| 中间件 | 声明 | 连接约定 |
+| --- | --- | --- |
+| Redis | `install_dep_apps=redis` | `127.0.0.1:6379`，建议独立 `db`（示例 `db=1`）与前缀，`max_connections` 自控 |
+| MinIO | `install_dep_apps=minio` | `127.0.0.1:9000`，`secure=False`，凭据由应用自己配置（示例中的 access/secret 是占位值） |
+| RabbitMQ | `install_dep_apps=rabbitmq` | `127.0.0.1:5672`，`virtual_host="/"`；示例用 `guest/guest` **仅限本机示例，生产必须改** |
+
+文档未提供中间件专用环境变量，端口与凭据需应用自行管理；不要把示例凭据写进正式包。
+
 ## 图标与发布检查
 
 - `ICON.PNG`：64×64。
 - `ICON_256.PNG`：256×256。
-- PNG 或 JPG、sRGB、单文件不超过 1024 KB。
+- PNG 或 JPG、sRGB、单文件不超过 1024 KB、完整正方形、视觉主体用**圆角矩形**（不要直角满铺）；64px 下仍需清晰、内容不贴边、不依赖细字。
+- **两层口径别混**：官方 64/256 + ≤1024 KB 是**合规下限**；本技能「全槽位铺 ≥512 母版」是**清晰度增强**（桌面磁贴与详情弹窗实际取图），两者不冲突——下限必须满足，高清化不改变合规性。
 - 尺寸校验的口径（`fpk.py inspect`）：**小于**官方尺寸判 error（AppCenter 会放大，磁贴发虚）；**大于**官方尺寸记 warn——实测有官方上游包用 192×192、我们自己的包用 256×256 都能正常装机显示，所以不该判失败；非正方形判 error。高清化按下方「图标清晰度：两条取图通道与全槽位高清方案」把全槽位铺成 ≥512（旧「发布仍建议回到 64/256」的做法会让详情弹窗发糊，已废弃）。
 - 入口使用 `images/icon_{0}.png` 时，相应 64 和 256 图标必须存在。
 - 对深色满底、方形背景明显的应用图标，圆角**必须**用官方 squircle 曲线方式：`icon_fit.py --source <art> --out-root <pkg> --style fnos-squircle`。飞牛官方桌面图标的角是**连续曲率曲线（squircle），不是纯圆弧**——同等半径（约画布宽 24.8%）下纯圆弧会显得“更圆”。2026-09-06 一个深色满底图标先按纯圆弧交付，被以“圆角太圆了”退回，改为 1:1 复刻官方曲线后确认通过（“就这个图标的圆角风格”）。旧的纯圆弧参数（64 `r=20` / 256 `r=80`）仅保留为 legacy `fnos-rounded-dark` 风格，不作为默认。
@@ -325,7 +377,7 @@ ui/images/icon_0.png / icon_64.png / icon_128.png / icon_256.png / icon_512.png
 
 ## CLI 契约
 
-官方 fnpack 1.2.3 文档入口：
+官方 fnpack 当前文档入口（**1.3.4**，2026-12-03 起；1.3.3 自 2026-11-19 起支持签名）：
 
 ```bash
 fnpack create <appname>
@@ -336,6 +388,18 @@ fnpack build --directory <path>
 ```
 
 1.2.3 二进制实测还接受 `build -d <path>`，但自动化应优先使用帮助中确认的参数，不能把旧 fnOS 设备上的 fnpack 1.0.0 当成发布构建器。
+
+**1.3.3 新增签名（文档只写了「支持在打包时对应用包进行签名」，细节为实测）**：
+
+```bash
+fnpack cert status                       # 查看本机开发者证书
+fnpack cert import -key ./developer.key -crt ./developer.crt
+fnpack build                             # 无证书直接失败
+fnpack build --key ./k.pem --cert ./c.pem
+fnpack build --nosign                    # 仅本地调试，产物不得分发
+```
+
+证书必须由飞牛开发者控制台签发（`Subject O` 为 fnOS）；自签会被拒或不被平台信任。签名覆盖包内全部文件的 SHA-256，**必须在构建最后一步完成**。完整实测、包内 `META-INF/` 结构与平台侧影响见 [package-signing.md](package-signing.md)。
 
 官方 appcenter-cli 文档入口：
 
@@ -362,7 +426,7 @@ appcenter-cli stop myapp
 
 ## 实测的 FPK 容器结构
 
-以下是对 fnpack 1.2.3 产物的观察，不是文档承诺：
+以下是对 fnpack 1.2.3 基线产物的观察，以及 1.3.3+ 签名增量；不是文档承诺：
 
 - `.fpk` 是 gzip 压缩 tar。
 - 外层包含 `manifest`、`app.tgz`、`cmd/`、`config/`、`wizard/` 和图标。
@@ -372,5 +436,15 @@ appcenter-cli stop myapp
 - **`fnpack build` 每次都会把 `manifest.checksum` 重写成当前 `app.tgz` 的真实 MD5**（实测：源树 manifest 里留着上一个版本的旧值，构建后包内自动变成新值且与 `app.tgz` 的 MD5 相等）。所以改过 `app/` 下的文件不必手工重算校验和；但**平台并不校验它**（checksum 陈旧的包照样装得上），发布前仍应确认包内该项是真值。
 - **整包 SHA-256 不可字节复现**：`fnpack` 打 tar 会带条目 mtime，gzip 头带压缩时间戳，连"重打但内容没变"都会得到不同哈希。判断两次构建是否等价要解包 `diff -r` 比载荷文件（或比载荷 MD5），不要拿整包哈希比对。
 - fnpack 会把 staging 中的 `.DS_Store` 带入产物，因此构建前必须主动清理或拒绝。同理，`app/bin/` 下的 `__pycache__/`、`*.pyc` 也会被原样打进去（实测让包体多出几十 KB 并污染载荷），跑过测试的目录打包前要清理，测试命令本身带 `PYTHONDONTWRITEBYTECODE=1`。
+
+**签名包（fnpack 1.3.3+）额外成员**：
+
+```text
+META-INF/checksums.json   # 逐文件 sha256
+META-INF/developer.crt    # 叶证书 PEM
+META-INF/signature.json   # RSA-SHA256 + certificate_sha256 + signature
+```
+
+签名覆盖 `checksums.json` 列出的全部文件（含 `manifest`、`app.tgz`、图标、`cmd/*`）。因此**任何后处理都会破坏签名**——这也是「先把内容做定、最后一步才 build」这条纪律的来源。详见 [package-signing.md](package-signing.md)。
 
 审计器应验证这些实测不变量，但报错应说明这是当前工具链格式验证，而非永不变化的公开格式。外层发布制品另外生成 SHA-256。

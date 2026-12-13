@@ -156,7 +156,7 @@ fpk-skill-smoke-{timestamp-or-random}
 - appcenter-cli 报卸载成功后可能保留 `@appdata/{appname}/smoke.log`、空 `@appconf/@apphome/@appmeta/{appname}` 目录和专用包账号；烟测只对唯一测试命名空间执行上述严格内容核对后的文件删除、空目录 `rmdir` 和经过身份属性核对的账号清理。
 - 已安装应用不能依赖再次执行 `install-fpk` 完成更新；实机测试与更新必须先卸载、确认 `noinstall`，再安装目标 FPK。
 
-这些信息只用于兼容判断，不代表所有 fnOS 设备。特别是远端 fnpack 1.0.0 不应替代干净构建环境使用的 1.2.3。
+这些信息只用于兼容判断，不代表所有 fnOS 设备。特别是远端 fnpack 1.0.0 不应替代干净构建环境使用的 1.3.4。
 
 实测 appcenter-cli 1.0.1 提供 `install-fpk`、`install-local`、`start`、`stop`、`list`、`default-volume` 等子命令；安装命令支持 env 与 volume 选项。每次仍应以目标设备实际帮助和返回值为准。
 

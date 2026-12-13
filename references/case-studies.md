@@ -17,7 +17,7 @@
 
 ### 最终有效组合
 1. `manifest`: 使用 `platform=x86`、`service_port={port}`、`ctl_stop=true`；不要再生成 deprecated `arch=x86_64`。
-2. `config/resource`: 不声明 `docker-project`，只保留必要 data-share；由 `cmd/main` lifecycle 统一管理 Docker Compose。
+2. `config/resource`: 该样例**未声明** `docker-project`，只保留必要 data-share，由 `cmd/main` lifecycle 统一管理 Docker Compose。注意：官方 Docker 案例推荐声明 `docker-project.projects[]`（平台内置管理 compose）；本样例不声明是因为在当时的机型组合上踩到下面的 stop 路径 bug。新项目应先用官方方式，再按目标机型验证，不要直接照搬「不声明」。
 3. `cmd/main`: `start`/`stop` 管理 Docker；`status` 运行返回 0，停止返回 3。
 4. `install_callback`: 调用自身同目录 `main`，payload 目录通过 `TRIM_PKGDIR` 传入，并做立即 + 延迟 DB 同步。
 5. `config_callback`: 改端口后同步 `.env`、`docker/.env`、`ui/config`、`app.service_url`、`app_service.url/default_url`，重建容器，并延迟回写 `status=running`。

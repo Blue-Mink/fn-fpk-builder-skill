@@ -125,7 +125,10 @@ def _build_one(options: BuildOptions, architecture: str, parent: Path) -> Report
         return report
 
     before = {path.resolve() for path in stage.glob("*.fpk")}
-    command = [str(options.fnpack.path), "build", "--directory", str(stage)]
+    # fnpack 1.3.3+ fails without a developer certificate; this skill's contract
+    # is an unsigned, locally audited package, so signing is always disabled here.
+    # Signed release builds must run the native fnpack cert/build flow directly.
+    command = [str(options.fnpack.path), "build", "--directory", str(stage), "--nosign"]
     process = subprocess.run(
         command,
         cwd=stage,

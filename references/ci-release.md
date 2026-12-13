@@ -46,7 +46,7 @@ preflight
 `assemble-fpk`：
 
 - 在固定的 Ubuntu amd64 runner 下载前述 artifacts。
-- 校验并安装 fnpack 1.2.3 Linux amd64。
+- 校验并安装 fnpack 1.3.4 Linux amd64。
 - 对两个架构分别建立 staging、调用 `fpk.py build`、再调用 `fpk.py inspect`。
 - 上传 FPK、`.sha256` 和机器可读审计报告。
 
@@ -59,7 +59,7 @@ preflight
 - runner 自带工具也要在日志中输出版本。
 - 第三方下载失败或哈希不符时立即失败，不切换未知镜像。
 
-官方 Linux arm64 fnpack 1.2.3 下载当前返回 404。这不影响在 Linux amd64 组包 ARM 目标，因为 fnpack 的主机架构与包内产物架构不同。
+官方 `linux-arm64` 资产名不存在（aarch64 用 `linux-arm`）；1.3.4 提供 linux-arm。这不影响在 Linux amd64 组包 ARM 目标，因为 fnpack 的主机架构与包内产物架构不同。
 
 ## 跨 job 数据流
 
@@ -142,7 +142,7 @@ CI 不应依赖：
 以下关键模式已经在独立的多架构 fnOS 发布流水线中验证：
 
 - 各架构先独立构建。
-- 最终在 Ubuntu amd64 下载已验证的 fnpack 1.2.3。
+- 最终在 Ubuntu amd64 下载已验证的 fnpack 1.3.4。
 - 组装阶段只使用预构建输入。
 - Actions 固定到 commit SHA。
 - FPK 组装后再次解包，验证精确 ELF 架构和每包只含一个目标架构。

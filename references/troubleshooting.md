@@ -22,11 +22,11 @@
 
 ### 找不到 fnpack
 
-检查操作系统与主机架构。默认下载 1.2.3 对应二进制并核对 `provenance.json` 的 SHA-256。不要直接使用目标 NAS 上的旧 fnpack 1.0.0。
+检查操作系统与主机架构。默认下载 1.3.4 对应二进制并核对 `provenance.json` 的 SHA-256。不要直接使用目标 NAS 上的旧 fnpack 1.0.0。
 
 ### Linux arm64 下载返回 404
 
-这是 2026-07-25 对官方 1.2.3 URL 的实测结果。可在 Linux amd64 CI 组包 ARM 目标；或者由用户显式提供可信 Linux arm64 fnpack 及其哈希。不要自动使用第三方镜像。
+这是对官方 1.2.3 URL 的历史实测（1.3.4 的 aarch64 资产名为 linux-arm）。可在 Linux amd64 CI 组包 ARM 目标；或者由用户显式提供可信 Linux arm64 fnpack 及其哈希。不要自动使用第三方镜像。
 
 ### fnpack 哈希不一致
 
@@ -34,7 +34,7 @@
 
 ### `fnpack build` 参数不识别
 
-输出 fnpack 二进制 SHA-256、`fnpack --help` 与 `fnpack build --help`。官方 1.2.3 实测没有可用的 `--version` 子命令，因此版本身份以固定下载地址和内置哈希共同确认；其 `build` 支持 `-d/--directory`。设备内 1.0.0 可能不同，构建自动化只支持已固定的 1.2.3。
+输出 fnpack 二进制 SHA-256、`fnpack --help` 与 `fnpack build --help`。fnpack 1.2.3~1.3.4 实测都没有可用的 `--version` 子命令，因此版本身份以固定下载地址和内置哈希共同确认；其 `build` 支持 `-d/--directory`。设备内 1.0.0 可能不同，构建自动化只支持已固定的 1.3.4。
 
 ## 打包与归档
 
@@ -48,7 +48,7 @@
 
 ### `manifest.checksum` 不匹配
 
-从外层 FPK 原样读取 `app.tgz`，对这些字节计算 MD5；不要对解压后的目录计算。若仍不同，产物可能损坏或不符合 fnpack 1.2.3 实测格式。
+从外层 FPK 原样读取 `app.tgz`，对这些字节计算 MD5；不要对解压后的目录计算。若仍不同，产物可能损坏或不符合实测格式（1.2.3 起一致）。
 
 ### 发现 `.DS_Store` 或旧制品
 
@@ -128,13 +128,13 @@ tail -n 200 /var/log/trim_app_center/error.log
 
 手工排查顺序：manifest 的 `desktop_uidir`、`desktop_applaunchname`、入口 ID、UI config 是否合法 JSON，以及 `icon` 字段真正指向的文件。注意 `images/icon_{0}.png` 这种模板里，`{0}` 会解析成 `icon_0.png`（桌面与列表同源），漏掉它图标就永远不显示，而 fnpack 打包不会报错；同时 `serviceicon` 通道在 `?size=64|128|256` 时会取对应槽位、更大尺寸回落 `icon_64`（2026-11-02 实测），所以**全槽位都要铺同一张 ≥512 母版**，详见 `official-contract.md` 的「图标清晰度」。
 
-### CGI 返回 404
+### 旧 CGI 包返回 404（方案已移除）
 
-确认 URL 为 `/cgi/ThirdParty/{appname}/index.cgi/`，CGI 可执行，映射根位于 `/var/apps/{appname}/target`。记录 `REQUEST_URI` 时不要包含秘密。
+`/cgi/ThirdParty/.../index.cgi` 已于 2026-12-02 移除。新包不要再用；旧包排障才核对路径拼写、可执行位与 `/var/apps/{appname}/target` 映射根，并尽快迁到统一网关。
 
-### CGI 能访问不应暴露的文件
+### 旧 CGI 包能访问不应暴露的文件
 
-立即停止发布。路径必须规范化并限制在静态根；仅查找字符串 `..` 不足以覆盖编码和符号链接绕过。
+立即停止发布并迁移到网关/自带服务。路径必须规范化并限制在静态根；仅查找字符串 `..` 不足以覆盖编码和符号链接绕过。
 
 ### 统一网关 502 或入口打不开
 
@@ -146,7 +146,7 @@ tail -n 200 /var/log/trim_app_center/error.log
 
 ### WebSocket 失败
 
-CGI 不支持 WebSocket。使用统一网关或独立端口，并确保 WebSocket 路由位于稳定 gateway prefix 下。
+旧 CGI 不支持 WebSocket。使用统一网关或独立端口，并确保 WebSocket 路由位于稳定 gateway prefix 下。
 
 ## Docker 与运行时
 
@@ -434,7 +434,7 @@ du -sh /var/apps/{app}/var
 用 `qemu-img info | grep -o "virtual size: [0-9]*" | awk '{print $3}'` 取到的是 **GiB 数字**（母盘 `4 GiB` → 4），拿它和 `目标字节` 比会永远判"不够大"，于是对不能缩容的 qcow2 调 resize。必须 `--output json` 读 `virtual-size`，解析失败按 0 处理。
 
 **A7 · `fnpack build` 拒绝 `version = 18.2`**
-新版 fnpack 要求 `x.y.z` 三段式（锁定的 1.2.3 接受两段）。发布一律用三段式版本号兼容两套工具链。
+新版 fnpack 要求 `x.y.z` 三段式（旧 1.2.3 接受两段）。发布一律用三段式版本号兼容两套工具链。
 
 **A8 · 包体莫名变大，载荷里多了 `.pyc`**
 `app/bin/` 下的 `__pycache__/` 会被原样打进 `app.tgz`。打包前清理，测试命令带 `PYTHONDONTWRITEBYTECODE=1`。

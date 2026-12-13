@@ -77,13 +77,13 @@ ctl_stop              = true
 
 ## Resource 选择：优先 lifecycle 管理 Docker
 
-实测结论：在当前 fnOS/AppCenter 组合中，声明 `docker-project` 后，AppCenter 内置 stop 可能走错误路径并报：
+**先分清官方口径与实测例外**：官方 Docker 案例推荐 `config/resource` 声明 `docker-project.projects[]`（平台负责 compose 生命周期）。但**在特定 fnOS/AppCenter 组合上**实测发现，声明后 AppCenter 内置 stop 可能走错误路径并报：
 
 ```text
 open /docker/docker-compose.yaml: no such file or directory
 ```
 
-现象是 AppCenter 显示 stop 成功，`status=stopped`，但 Docker 容器仍 `Up healthy`。因此对于手写 lifecycle 的 Docker Web 应用，推荐不要声明 `docker-project`，统一让 `cmd/main` 管理 Docker。
+现象是 AppCenter 显示 stop 成功，`status=stopped`，但 Docker 容器仍 `Up healthy`。因此对**手写 lifecycle 且已复现该 bug** 的 Docker Web 应用，才改为不声明 `docker-project`、统一让 `cmd/main` 管理 Docker；换机型/换系统版本必须重新验证（判据：AppCenter stop 后容器确实退出）。新项目默认走官方 `docker-project` 方式。
 
 推荐 `config/resource` 只声明实际需要的数据共享：
 
@@ -356,7 +356,7 @@ HTTPS 对纯 HTTP 端口返回 `OpenSSL wrong version number` 是预期现象，
 最终版验证通过的关键组合：
 
 - `manifest`: `platform=x86`、`service_port={port}`、`ctl_stop=true`，无 deprecated `arch`。
-- `config/resource`: 不声明 `docker-project`，只保留 data-share。
+- `config/resource`: 本样例未声明 `docker-project`（因上述 stop 路径 bug），只保留 data-share；官方推荐方式仍是 `docker-project.projects[]`。
 - `cmd/main`: 负责 Docker lifecycle；`status` stopped 返回 3。
 - `install_callback`: 调同目录 `main` 启动容器，并做延迟 DB 同步。
 - `config_callback`: 改端口后同步 env、UI config、DB、Docker，并做延迟 DB 同步。

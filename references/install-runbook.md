@@ -26,7 +26,7 @@
 | **`start` 报 `code 10500` 不是失败**：`install-fpk` 完成后平台已自动拉起，10500 = 已在运行。判成败只看 `status`、端口与 HTTP | 把它当失败去重试会掩盖真实状态 |
 | **卸载前先备份**。删不删数据按应用类型分裂，不能假设 | 见[备份](#备份)三分类 |
 
-`appcenter-cli` 必须 root 运行，否则 `panic: ApplyPermission … dial unix /run/trim_cgi/rpcbroker: permission denied`（它在 `/usr/local/bin/appcenter-cli`）。子命令全集：`install / uninstall / start / stop / check / status / list / install-fpk / install-local / manual-install / default-volume`。其中 `install` 只按**应用名**从商店/仓库来源安装，**不接受本地 `.fpk` 路径**；本地包一律用 `install-fpk`（交互式向导是 `install-local`）。
+`appcenter-cli` 必须 root 运行，否则 `panic: ApplyPermission … dial unix /run/trim_cgi/rpcbroker: permission denied`（它在 `/usr/local/bin/appcenter-cli`）。子命令全集：`install / uninstall / start / stop / check / status / list / install-fpk / install-local / manual-install / default-volume`。其中 `install` 只按**应用名**从商店/仓库来源安装，**不接受本地 `.fpk` 路径**；本地包一律用 `install-fpk`（交互式向导是 `install-local`）。`default-volume` 无参=查看当前默认安装卷，`default-volume <N>`=把默认安装位置设为 N 号存储空间（多卷设备换卷测试前先确认，避免装错卷）。
 
 **不要只依赖退出码**：实测某些失败仍返回 0。同时解析输出里的 `[Error]`、`noinstall`、状态文本。
 
@@ -137,7 +137,7 @@ echo "== 5 事件";  journalctl -u trim_app_center.service --since "-3 min" --no
 | 位置 | 内容 | 注意 |
 | :--- | :--- | :--- |
 | `/var/apps/<app>/` | 稳定入口层：`manifest`、`cmd/`、`config/`、`ICON*.PNG`、`target`、`etc`、`var`、`home`、`tmp`、`meta` | `cmd/` 脚本**只在这一层**；`target` 常是指向实际安装位置的软链接 |
-| `<vol>/@appcenter/<app>/` | 载荷层：真正的程序文件（`ui/*.cgi`、`bin/*`、二进制） | UI 文件**只在这一层**；不要写死这个路径，用 `TRIM_APPDEST` |
+| `<vol>/@appcenter/<app>/` | 载荷层：真正的程序文件（`ui/*.html`、`bin/*`、二进制；旧包可能是 `ui/*.cgi`） | UI 文件**只在这一层**；不要写死这个路径，用 `TRIM_APPDEST` |
 | `<vol>/@appconf/<app>/` | 配置 | 用 `TRIM_PKGETC` |
 | `<vol>/@appdata/<app>/` | 数据 / 日志 / pid | 用 `TRIM_PKGVAR` |
 | `<vol>/appcenter-downloads/` | 平台下载与解包留档（每个装过的版本一份） | 排查"上一个版本装了什么"很有用，但属设备实现细节，不得进入应用逻辑 |

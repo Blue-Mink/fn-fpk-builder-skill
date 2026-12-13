@@ -23,7 +23,7 @@
 | macOS arm64 | darwin-arm64 | 一等支持 |
 | macOS amd64 | darwin-amd64 | 一等支持 |
 | Linux amd64 | linux-amd64 | 一等支持、推荐 CI |
-| Linux arm64 | linux-arm64 | 官方 1.2.3 URL 当前为 404，需显式提供可信二进制 |
+| Linux arm64 | linux-arm64 | 官方名 `linux-arm64` 不存在；用 aarch64 资产 `fnpack-1.3.4-linux-arm`（哈希内置） |
 | Windows amd64 | windows-amd64 | 仅诊断和人工指引 |
 
 构建主机和 FPK 目标架构互相独立。目标规范化为：
@@ -40,7 +40,7 @@
 
 ## 可信 fnpack
 
-默认版本固定为 1.2.3。下载地址与 SHA-256 见 `provenance.json`；下载后必须先校验哈希，再赋予执行权限。
+默认版本固定为 1.3.4。下载地址与 SHA-256 见 `provenance.json`；下载后必须先校验哈希，再赋予执行权限。
 
 不得：
 
@@ -74,7 +74,7 @@ source project
 2. 先复制公共包骨架，再覆盖该架构的准备产物。
 3. 排除旧 `.fpk`、VCS/主机元数据和 `.DS_Store`；密钥直接报错。不要笼统忽略名为 `dist` 的目录，因为 `app/` 内可能合法使用该名称。
 4. 在 staging 中重写 `version` 与 `platform`。
-5. 验证 `cmd/*`、CGI 和原生入口的必要执行位；发布构建中缺失时失败，不静默掩盖源仓库的权限错误。
+5. 验证 `cmd/*`、旧 CGI 脚本和原生入口的必要执行位；发布构建中缺失时失败，不静默掩盖源仓库的权限错误。
 6. 先审计 staging，再调用 fnpack；成功后解包再次审计。
 7. 无论成功失败都清理临时目录，但保留明确请求的诊断报告。
 
@@ -155,10 +155,10 @@ python3 "$SKILL_DIR/scripts/fpk.py" build --project ./pkg --out ./dist \
 - Compose 的项目名、容器名、端口或 gateway socket 要与状态脚本和入口配置一致。
 - 对需要 AppCenter 打开、停止、启动和改端口的 Docker Web 应用，优先阅读 [Docker 应用 FPK 构建、问题处理与验证流程](docker-app-flow.md)。实测结论：当内置 `docker-project` stop/start 路径不可靠时，应移除 `docker-project` resource，保留 `ctl_stop=true`，统一由 `cmd/main` lifecycle 管理 Docker Compose。
 
-### 静态/CGI
+### 静态资源 / 旧 CGI
 
 - 纯静态资源通常可以使用 `all`。
-- CGI 脚本本身若调用包内二进制，仍按原生包处理。
+- `index.cgi` 方案已于 2026-12-02 移除；旧包里的 CGI 脚本若调用包内二进制，仍按原生包处理。
 - Shebang 使用目标系统可用的解释器，不能引用开发机绝对路径。
 
 ## 构建后验证

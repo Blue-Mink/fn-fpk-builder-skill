@@ -9,7 +9,7 @@ from pathlib import Path
 
 from scripts.fpk_lib.archive import inspect_fpk
 from scripts.fpk_lib.builder import BuildOptions, build_packages
-from scripts.fpk_lib.toolchain import inspect_fnpack
+from scripts.fpk_lib.toolchain import FNPACK_VERSION, inspect_fnpack
 from tests.helpers import create_project, elf_header
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,8 +22,8 @@ class RealFnpackIntegrationTests(unittest.TestCase):
         if not value or not Path(value).expanduser().is_file():
             raise unittest.SkipTest("FNPACK_BIN is not set to a real fnpack binary")
         cls.info = inspect_fnpack(value)
-        if cls.info.version != "1.2.3":
-            raise unittest.SkipTest("real integration requires fnpack 1.2.3")
+        if cls.info.version != FNPACK_VERSION:
+            raise unittest.SkipTest(f"real integration requires fnpack {FNPACK_VERSION}")
 
     def test_official_native_and_docker_templates_build(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

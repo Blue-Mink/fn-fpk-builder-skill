@@ -82,10 +82,10 @@ class EntryRouteTests(unittest.TestCase):
         self.assertTrue(report.ok)
         self.assertTrue(any("CGI path targets" in item for item in report.warnings), report.warnings)
 
-    def test_cgi_entry_for_same_app_is_clean(self) -> None:
+    def test_cgi_entry_is_flagged_as_removed_scheme(self) -> None:
         report = run({"type": "iframe", "url": "/cgi/ThirdParty/demo/index.cgi/"})
-        self.assertEqual([], report.errors)
-        self.assertEqual([], report.warnings)
+        self.assertTrue(report.ok)
+        self.assertTrue(any("removed index.cgi" in item for item in report.warnings), report.warnings)
 
     def test_file_types_must_be_a_list(self) -> None:
         report = run({"type": "url", "url": "/app/demo/", "fileTypes": "txt"})

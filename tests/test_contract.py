@@ -43,6 +43,9 @@ REQUIRED = [
     "gatewayPrefix",
     "gatewaySocket",
     "/cgi/ThirdParty/",
+    "feature.app",
+    "TRIM_SYS_TIMEZONE",
+    "1.2.1200",
     "TRIM_APPDEST",
     "X-Trim-Isadmin",
     "--arch arm64",
@@ -101,10 +104,19 @@ def check_contract(root: Path) -> list[str]:
             for pattern, why in FORBIDDEN:
                 if re.search(pattern, line):
                     errors.append(f"{path.relative_to(root)}:{number}: {why}: {line.strip()[:100]}")
-            # checksum 口径：同一行出现 checksum 与 SHA-256 却没有 MD5 = 写错了
-            if re.search(r"(?i)checksum", line) and "SHA-256" in line and "MD5" not in line:
+            # checksum 口径：只有「manifest.checksum / checksum 是整包(app.tgz)」这种
+            # 口径句才需要 MD5 一同出现。
+            # 2026-11-29 修正：旧正则只要有 checksum + SHA-256 就报错，把
+            # 「签名覆盖 META-INF/checksums.json 中每个文件的 SHA-256」这种**签名字段**
+            # 的正确表述也误判了（SKILL.md:99 长期红）。
+            if CHECKSUM_SCOPE.search(line) and "SHA-256" in line and "MD5" not in line:
                 errors.append(f"{path.relative_to(root)}:{number}: checksum 是 app.tgz 的 MD5，不是整包 SHA-256")
     return errors
+
+# 只认「checksum 是/为/: = …」这种**口径定义句**；签名段里的
+# 「every file's SHA-256 in META-INF/checksums.json」不是口径句，不得误判。
+CHECKSUM_SCOPE = re.compile(r"(?i)checksum\s*(?:是|为|[:=])")
+
 
 def _copy(destination: Path) -> Path:
     copy = destination / "skill"
@@ -121,6 +133,27 @@ class ContractTests(unittest.TestCase):
     def test_current_docs_satisfy_contract(self) -> None:
         errors = check_contract(ROOT)
         self.assertEqual([], errors, "\n".join(errors))
+
+    def test_checksum_scope_ignores_signature_wording(self) -> None:
+        """签名字段口径（META-INF/checksums.json 的 per-file SHA-256）不得被误判为
+        manifest.checksum 口径错误（2026-11-29 修：SKILL.md:99 长期误报）。"""
+        with tempfile.TemporaryDirectory() as td:
+            copy = _copy(Path(td))
+            _append_to_skill(
+                copy,
+                "The signature covers every file's SHA-256 in `META-INF/checksums.json`; "
+                "any post-build rewrite (manifest checksum, re-packed app.tgz) invalidates it.",
+            )
+            errors = check_contract(copy)
+            self.assertFalse([e for e in errors if "checksum 是 app.tgz 的 MD5" in e], errors)
+
+    def test_detects_wrong_checksum_claim(self) -> None:
+        """真正的口径错误仍必须抓到（无 MD5 的「checksum 是…SHA-256」）。"""
+        with tempfile.TemporaryDirectory() as td:
+            copy = _copy(Path(td))
+            _append_to_skill(copy, "manifest.checksum 是整包 SHA-256。")
+            errors = check_contract(copy)
+            self.assertTrue(any("checksum 是 app.tgz 的 MD5" in e for e in errors), errors)
 
     def test_detects_stale_pack_command(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -236,8 +269,11 @@ class PinTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             copy = _copy(Path(td))
             ci = copy / ".github/workflows/ci.yml"
+            pinned, _ = _pins(copy)
             ci.write_text(
-                ci.read_text(encoding="utf-8").replace('FNPACK_VERSION: "1.2.3"', 'FNPACK_VERSION: "1.2.9"'),
+                ci.read_text(encoding="utf-8").replace(
+                    f'FNPACK_VERSION: "{pinned}"', 'FNPACK_VERSION: "9.9.9"'
+                ),
                 encoding="utf-8",
             )
             with self.assertRaises(AssertionError):

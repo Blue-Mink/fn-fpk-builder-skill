@@ -1,4 +1,4 @@
-# 入口、统一网关与 CGI：选型、契约与验收
+# 入口与统一网关：选型、契约与验收
 
 飞牛的桌面入口不只是一个端口：安装/升级时平台把 `ui/config` 的 `.url` 表导入 `appcenter` 库的
 `app_service` 表（一条 = 一个桌面图标），运行时按 `type` / `port` / `gatewaySocket` 走不同通道。
@@ -11,7 +11,7 @@
 | 自带 HTTP 端口，要求顶层新窗口 | `type=url` + `protocol` + `port` | `url` 可带路径与 query | **明文 http 服务必须走这条**，iframe 会被混合内容拦截 |
 | 自带 HTTP 端口，想嵌在飞牛窗口内 | `type=iframe` + `protocol` + `port` | 同上 | 只有 https/同源才安全；跨源读不到 `document.title` |
 | 只监听 Unix Socket、要登录身份、要 WebSocket | `type=iframe` + `gatewaySocket` + `gatewayPrefix` | §2 | 推荐给常驻服务；端口可以完全不暴露 |
-| 已有 CGI 脚本产出 HTML | `type=iframe` + `url=/cgi/ThirdParty/<appname>/index.cgi` | §3 | 平台先校验登录态；不支持 WebSocket |
+| 已有旧 CGI 脚本 | 不要再用 | §3 | **2026-12-02 官方移除该方案**；仅旧包排障时参考 |
 | 文件关联打开 | `type=url` + `fileTypes` | §4.1 | 设备上见过非空样例（如 `["txt","sml",…]`）；空数组=不注册 |
 
 ## 2. 统一网关
@@ -62,17 +62,14 @@ SPA 的 `base`、静态资源 URL、WebSocket 升级路径都要挂在前缀下�
 
 ### 2.5 WebSocket / 长连接
 
-网关支持 WebSocket，CGI 不支持；WS 路由必须和 HTTP 一样落在 `gatewayPrefix` 下。
+网关支持 WebSocket；WS 路由必须和 HTTP 一样落在 `gatewayPrefix` 下。
 大文件下载、SSE、长轮询建议额外暴露端口直连——网关的缓冲/超时策略未逐版本验证，不要假设等同直连。
 
-## 3. CGI 入口
+## 3. CGI 入口（已移除，仅历史排障）
 
-- `url` 形如 `/cgi/ThirdParty/<appname>/index.cgi`，带尾斜杠 `.../index.cgi/` 也存在于线上（两种都见过）。
-- 平台**先校验 NAS 登录态**再调用；不需要自己实现登录，但**授权仍要自己做**。
-- 脚本必须可执行；请求路径要规范化，禁止 `..`、编码绕过、符号链接逃逸出静态根。
-- 映射根为 `/var/apps/<appname>/target`（= `TRIM_APPDEST`）。
-- 不支持 WebSocket，不适合长请求 / 高流量 / 常驻服务。
-- 404 排查：路径拼写、`desktop_applaunchname` 指向、可执行位、映射根下文件是否存在。
+**2026-12-02 官方从文档与产品方案中移除 `index.cgi`**：新包不要再声明 `/cgi/ThirdParty/<appname>/index.cgi`，改用统一网关或独立端口。仍带该路径的包，`fpk.py inspect` 会给“方案已移除”的警告。
+
+历史包排障时只需记住：平台先校验 NAS 登录态再调用、映射根为 `${TRIM_APPDEST}`、脚本必须可执行且请求路径要拒绝 `..`/编码绕过/符号链接逃逸、不支持 WebSocket。不要据此为新包选型。
 
 ## 4. 多入口与可见性
 
@@ -92,7 +89,7 @@ SPA 的 `base`、静态资源 URL、WebSocket 升级路径都要挂在前缀下�
 | `microApp` | 布尔，设备上见过（浏览器类应用） | **语义未验证**，不要照抄；需要窗口化先按 `width/height` 试 |
 
 系统应用还会用平台相对路径（`/p`、`/fn-sync/`）做入口；第三方包不要依赖这些内置路由，用自己的
-端口 / 网关 / CGI 前缀。
+端口 / 网关 / 旧 CGI 前缀。
 
 ## 5. 验收
 
@@ -119,8 +116,34 @@ curl -s -o /dev/null -w '%{http_code}\n' --unix-socket /var/apps/<appname>/targe
 | 502 / 打不开 | socket 不存在、权限不足、`gatewaySocket` 写了路径 | §2.2 / §2.3 |
 | 打开是 404 | 应用没处理 `/app/<name>` 前缀 | 路由加前缀，SPA base 同步 |
 | 静态资源 404 | 前端按 `/` 绝对路径打包 | 统一前缀或运行时 base |
-| 点开跳登录页 | CGI 未登录 / 会话过期 | 正常行为，先排除路径错 |
+| 点开跳登录页 | 网关会话过期 / 旧 CGI 包未登录 | 重新登录；旧 CGI 包建议迁到网关 |
 | 停用后入口还在 | 入口是静态 DB 行 | 预期行为，见 `appcenter-state-db-runbook.md` |
 | `fpk.py inspect` 报 gatewayPrefix | 前缀不是 `/app/...`、带尾斜杠、或 socket 带路径 | 按 §2.1 改 |
 
-相关：`official-contract.md`「用户入口」、`troubleshooting.md` 的 CGI/网关条目、`appcenter-state-db-runbook.md`。
+相关：`official-contract.md`「用户入口」、`troubleshooting.md` 的网关条目、`appcenter-state-db-runbook.md`。
+
+## 官方入口字段补充（developer.fnnas.com 快照 2026-12-13）
+
+官方 `app/ui/config` 入口字段全集：
+
+| 字段 | 语义 |
+| --- | --- |
+| `url.<appname>.<EntryID>` | 入口 ID，必须稳定、带应用名前缀 |
+| `title` / `icon` | 显示名 / 相对 UI 目录的图标（`{0}` 尺寸占位） |
+| `type` | `iframe`（窗口内）或 `url`（浏览器标签 / 外部视图） |
+| `protocol` | `http` / `https` / **空字符串=系统按当前访问方式自适应** |
+| `port` | 服务端口；需要向导值时写 **`${wizard_port}`** |
+| `url` | 打开路径；需要向导路径时写 **`${wizard_path}`**（可带路径与 query） |
+| `allUsers` | 是否对所有用户可见 |
+| `fileTypes` | 支持的扩展名数组（文件关联入口） |
+| `noDisplay` | 桌面隐藏，但保留文件操作入口 |
+| `control.accessPerm` | `editable` / `readonly` / `hidden` |
+| `feature.app` | 飞牛 App 1.36.0+ 的 WebUI 容器样式（导航栏/状态栏/背景/方向/菜单） |
+
+补充规则：
+
+- **文件关联入口**：平台打开时会在 `url` 后追加 `?path=<文件绝对路径>`；已有 query 时按平台拼接规则处理，入口页必须能解析该参数。
+- **统一网关入口**：`gatewayPrefix` 官方允许 `/app/{appname}` 或 `/app/{appname}/{customPath}`（自定义子路径不要用点号）；`gatewaySocket` 只写 socket 文件名（如 `app.sock`），落在 target 目录。网关路由**忽略 `protocol` 与 `port`**。
+- **Docker 应用也能走网关**：把 `${TRIM_APPDEST}` 挂进容器，让容器内服务在该目录创建 socket 即可。
+- 端口入口不继承 NAS 登录态；统一网关由平台先校验登录态并注入身份头。
+- `feature.app` 只在飞牛 App 1.36.0+ 生效，字段与取值见 `official-contract.md`「飞牛 App WebUI 容器」。

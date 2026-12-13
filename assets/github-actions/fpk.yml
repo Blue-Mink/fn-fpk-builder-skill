@@ -32,8 +32,8 @@ env:
   FPK_PROJECT_DIR: ${{ inputs.project_dir || 'packaging/fnos' }}
   FPK_PREPARE_SCRIPT: scripts/prepare-fpk-overlay.sh
   FPK_SKILL_DIR: tools/fn-fpk-builder-skill
-  FNPACK_VERSION: "1.2.3"
-  FNPACK_LINUX_AMD64_SHA256: "54b97fa7b70968c4d05c79840f5daeff508957d0bb2062fdb0376d00d9615c93"
+  FNPACK_VERSION: "1.3.4"
+  FNPACK_LINUX_AMD64_SHA256: "f1c8579c161b4dea79cbe193343a32a52b238a77312c73ade7672880408a0269"
   PYTHON_VERSION: "3.12"
 
 jobs:

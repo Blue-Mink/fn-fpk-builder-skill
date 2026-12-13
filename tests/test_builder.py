@@ -48,6 +48,7 @@ class BuilderTests(unittest.TestCase):
                 )
             )
             self.assertTrue(report.ok, report.errors)
+            self.assertIn("--nosign", report.details["build_amd64"]["details"]["fnpack_command"])
             self.assertEqual(original_manifest, (project / "manifest").read_bytes())
             fpks = sorted(output.glob("*.fpk"))
             self.assertEqual(2, len(fpks))

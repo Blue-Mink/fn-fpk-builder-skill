@@ -16,8 +16,8 @@ python3 "$SKILL_DIR/scripts/fpk.py" --help
 
 ## Route the request
 
-1. Read [references/official-contract.md](references/official-contract.md) before creating or changing an fnOS package structure, manifest, lifecycle script, wizard, privilege, resource, UI entry, CGI, or gateway configuration.
-2. Read [references/entry-and-gateway.md](references/entry-and-gateway.md) before choosing or debugging a desktop entry — independent port vs **unified gateway (Unix socket)** vs **CGI** vs file association. It covers the socket filename → `${TRIM_APPDEST}` resolution, socket permissions, the fact that the gateway does **not** strip `/app/<appname>`, identity headers, multi-entry rules, and the DB/curl/browser acceptance commands.
+1. Read [references/official-contract.md](references/official-contract.md) before creating or changing an fnOS package structure, manifest, lifecycle script, wizard, privilege, resource, UI entry, or gateway configuration.
+2. Read [references/entry-and-gateway.md](references/entry-and-gateway.md) before choosing or debugging a desktop entry — independent port vs **unified gateway (Unix socket)** vs file association. The old `index.cgi` scheme was removed by the official docs on 2026-12-02. It covers the socket filename → `${TRIM_APPDEST}` resolution, socket permissions, the fact that the gateway does **not** strip `/app/<appname>`, identity headers, multi-entry rules, and the DB/curl/browser acceptance commands.
 3. Read [references/build-and-architecture.md](references/build-and-architecture.md) before cross-building, applying architecture overlays, choosing `platform`, or packaging Go, Rust, Node, Python, Docker, or other native dependencies.
 4. Read [references/docker-app-flow.md](references/docker-app-flow.md) before building or debugging a Docker Web FPK that must support AppCenter open/start/stop, port configuration, HTTP access, or lifecycle-managed Docker Compose.
 5. Read [references/native-web-port-flow.md](references/native-web-port-flow.md) before building or debugging a native Web FPK whose AppCenter settings wizard changes management/proxy ports and must keep `config_init`、`config_callback`、`ui/config`、AppCenter `config/detail` and runtime listeners in sync.
@@ -30,12 +30,15 @@ python3 "$SKILL_DIR/scripts/fpk.py" --help
 12. Read [references/install-runbook.md](references/install-runbook.md) when repeatedly test-installing an app on one device — the concrete `stop → uninstall → install → start` cycle, what each step really prints, backup duties per app type, five-dimension post-install verification, rollback, and the error-code table. Its placeholders are `<NAS_IP>` / `<app>` / `<port>`; keep it desensitized. For the executable version use `assets/install-runbook/reinstall.sh` (parameterized, wizard/env preflight, uninstall postcondition gate, `DRY_RUN`).
 13. Read [references/appcenter-state-db-runbook.md](references/appcenter-state-db-runbook.md) when AppCenter status, DB URL, `ui/config`, wizard回显, Docker/进程状态, or the Open button disagree.
 14. Read [references/temporary-remote-patches.md](references/temporary-remote-patches.md) before applying runtime/debug patches on an installed device, and record rollback instructions.
-15. Read [references/security.md](references/security.md) before accepting root privilege, CGI/gateway exposure, secrets, symlinks, or unusual archive content.
+15. Read [references/security.md](references/security.md) before accepting root privilege, gateway/port exposure, secrets, symlinks, or unusual archive content.
 16. For final release polish of desktop icons, follow [references/official-contract.md#图标与发布检查](references/official-contract.md) and use `scripts/icon_fit.py --style fnos-squircle`: the official fnOS corner is a continuous-curvature squircle curve (profile embedded in the script, user-verified on a real package on 2026-09-06), NOT a plain circular arc — the legacy `fnos-rounded-dark` (64 `r=20` / 256 `r=80`) looks "rounder" than official and was rejected. **Feed a full-bleed source**: `contain_square()` fits without cropping, so artwork margins show up as an inset tile (re-verified 2026-09-15: output profile matches the official icon exactly — mid-row delta 0, `x=0` opaque rows 125/256 on both). Four corner alphas must be `0`; sync root-level and `ui/images/` (plus `app/ui/images/` if present); validate via profile diff + outline overlay + real desktop-scale comparison; warn about the 7-day `immutable` icon cache on user devices.
 17. Read [references/entry-icon-design.md](references/entry-icon-design.md) when designing or redesigning the **artwork of an entry icon itself** — especially thin-line, letter-derived, or transparent-background marks that must stay readable at ~52px — before touching pixels: sketch-to-spec verification, stroke hierarchy, per-slot optical redraw, dual light/dark inks, and the 64/32/16 gates.
 18. Read [references/troubleshooting.md](references/troubleshooting.md) only when a command, build, install, start, or validation step fails.
 
 19. For a worked end-to-end example in one of the three app classes (Docker Web, native Web port loop, VM-backed), read `references/case-studies.md` — the delivered chain, the dead ends that were ruled out, and the acceptance checklist.
+20. Read [references/package-signing.md](references/package-signing.md) **before any build you intend to distribute** — fnpack 1.3.3+ requires a developer certificate, `--nosign` is local-debug only, the signature covers every file under `META-INF/checksums.json`, and signing must be the last step. Also read it when the device shows the 1.2.1202+ "manual install checks the fpk signature" behaviour.
+21. Read [references/open-api.md](references/open-api.md) before declaring `api-scope` in `config/resource`, enabling `micro_app`, using the JS SDK (`@trimjs/web-app`), or calling the backend `POST /api/v1/trimapp` with `TRIM_API_TOKEN`. It lists the five scopes, both authorization models, and both error-code tables.
+22. Read [references/publish-to-appcenter.md](references/publish-to-appcenter.md) before submitting a package to the **official** fnOS App Center (submission channel, materials, version × architecture test matrix, and the failure-mode tests reviewers expect).
 
 ## Follow the core workflow
 
@@ -92,6 +95,9 @@ Use `--json` on every command when results need to be consumed by an agent or CI
 
 - Treat official fnOS documentation as the behavioral authority. Treat repository scripts and device observations as implementation evidence, not universal API guarantees.
 - Pin and verify `fnpack`. Never replace a failed checksum with an observed value.
+- **Sign before you ship.** Since fnpack 1.3.3 the build requires a developer certificate; `--nosign` produces a package the tool itself marks "for local debugging, do not distribute". Treat unsigned artifacts as internal-only. See [references/package-signing.md](references/package-signing.md).
+- **Signing is the last step.** The signature covers every file's SHA-256 in `META-INF/checksums.json`; any post-build rewrite (manifest checksum, embedded web assets, re-packed `app.tgz`) invalidates it. Prepare content first, sign once, then only read-only verification.
+- **Never treat an FPK signature as a substitute for your own supply-chain checks.** A valid signature proves who built the package, not that the content is safe; keep the store-level SHA-256 / minisign verification.
 - Use `platform=all` only when the payload contains no architecture-specific native executable or library. Build separate `x86` and `arm` packages otherwise.
 - Reject path traversal, absolute paths, unsafe links, duplicate archive members, Mach-O/PE binaries, mixed ELF architectures, checksum mismatch, and native binaries that contradict the target.
 - Never package `.DS_Store`, VCS data, private keys, credential files, or local environment files.
@@ -135,6 +141,8 @@ python3 "$SKILL_DIR/scripts/fnos.py" uninstall  Explicitly remove an application
 python3 "$SKILL_DIR/scripts/fnos.py" smoke      Build and exercise an isolated disposable package
 ```
 
+**Toolchain note (fnpack version).** `scripts/fpk.py` pins fnpack **1.3.4** with verified SHA-256 downloads; it does not sign. Signed builds need **1.3.3+** (current pin **1.3.4**): download it from `https://static2.fnnas.com/fnpack/fnpack-1.3.4-<platform>`, verify its SHA-256 yourself, then run `fnpack cert import` + `fnpack build` **directly outside this skill**. This skill's `build` always appends `--nosign`; `--fnpack` only swaps the binary, so every artifact it produces is unsigned and must stay internal.
+
 Run a command with `--help` instead of guessing an option. Exit codes are `0` for success, `1` for an operation or validation failure, and `2` for invalid arguments or an unsupported environment.
 
 ## Validate changes to this skill
@@ -149,4 +157,4 @@ python3 "$VALIDATOR" .
 
 `tests/test_contract.py` pins the command/field contract (and mutates copies to prove the checks are not vacuous); `tests/test_docs.py` pins routing, anchors and secret hygiene.
 
-When `FNPACK_BIN` points to verified fnpack 1.2.3, the integration suite must build real native and Docker fixtures. For substantial revisions, run the clean-room prompts and rubric in `evals/` with fresh agents and compare them with a no-skill baseline.
+When `FNPACK_BIN` points to the verified fnpack 1.3.4, the integration suite must build real native and Docker fixtures. For substantial revisions, run the clean-room prompts and rubric in `evals/` with fresh agents and compare them with a no-skill baseline.
